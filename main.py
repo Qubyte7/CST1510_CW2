@@ -8,7 +8,7 @@ import streamlit as st
 from app_model.db import connect_database
 from app_model.schema import create_user_table
 from app_model.session import init_session, log_in, log_out, pasword_strength_check
-from app_model.users import get_user, login_user, register_user
+from app_model.users import get_user, login_user, register_user, update_password
 import io
 import pyotp
 import qrcode
@@ -28,8 +28,7 @@ if st.session_state["logged_in"]:
         log_out()
         st.rerun()
 else:
-    login_tab, register_tab = st.tabs(["Log in", "Register"])
-
+    login_tab, register_tab, forgot_tab = st.tabs(["Log in", "Register", "Forgot Password"])
 
     with login_tab:
             if st.session_state["login_attempts"] >= 3:
@@ -135,5 +134,34 @@ else:
                         st.image(buf.getvalue(), caption="Scan this QR code in Google Authenticator or Authy")
                     else:
                         st.error(message)
+
+    with forgot_tab:
+        reset_name = st.text_input("Username", key="forgot_username")
+        reset_otp = st.text_input("6-digit Authenticator code", key="forgot_otp")
+        reset_pw = st.text_input("New password", type="password", live=True, key="forgot_pw")
+
+        reset_score = 0
+        if reset_pw:
+            reset_score = pasword_strength_check(reset_pw)
+
+        reset_confirm = st.text_input("Confirm new password", type="password", key="forgot_confirm")
+
+        if st.button("Reset Password"):
+            user = get_user(conn, reset_name.strip())
+            if user is None:
+                st.error("User not found.")
+            elif user[4] is None:
+                st.error("2FA is not set up for this account.")
+            elif not pyotp.TOTP(user[4]).verify(reset_otp.strip()):
+                st.error("Invalid or expired 2FA code.")
+            elif reset_score < 3:
+                st.error("Please choose a stronger password.")
+            elif reset_pw != reset_confirm:
+                st.error("The two passwords do not match.")
+            else:
+                # Save new hashed password and unlock any failed login attempts
+                update_password(conn, user[1], reset_pw)
+                st.session_state["login_attempts"] = 0
+                st.success("Password updated! You can now log in.")
 
 conn.close()

@@ -57,7 +57,16 @@ def update_role(conn, username, new_role):
     cur.execute("UPDATE users SET role = ? WHERE username = ?", (new_role, username))
     conn.commit()
 
-
+def update_password(conn, username, new_password):
+    """Hash and update one user's password."""
+    cur = conn.cursor()
+    cur.execute(
+        "UPDATE users SET password_hash = ? WHERE username = ?",
+        (generate_hash(new_password), username),
+    )
+    conn.commit()
+    
+    
 def delete_user(conn, username):
     """DELETE one user. (Without the WHERE it would delete everybody!)"""
     cur = conn.cursor()
