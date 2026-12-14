@@ -6,7 +6,7 @@ register_user and login_user keep the same shape: they return (True or False, me
 """
 
 import sqlite3
-
+import pyotp
 import bcrypt
 
 
@@ -27,12 +27,12 @@ def is_valid_hash(password, hashed):
 
 # ---- SQL: create, read, update, delete -------------------------------------
 
-def add_user(conn, username, password_hash, role="user"):
+def add_user(conn, username, password_hash, role="user",totp_secret=None):
     """INSERT one user. Raises sqlite3.IntegrityError if the username is taken."""
     cur = conn.cursor()
     cur.execute(
-        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
-        (username, password_hash, role),
+        "INSERT INTO users (username, password_hash, role, totp_secret) VALUES (?, ?, ?, ?)",
+        (username, password_hash, role,totp_secret),
     )
     conn.commit()
 
@@ -75,7 +75,8 @@ def register_user(conn, username, password):
     if len(password) < 8:
         return False, "Password must be at least 8 characters."
     try:
-        add_user(conn, username, generate_hash(password))
+        secret = pyotp.random_base32()
+        add_user(conn, username, generate_hash(password),totp_secret=secret)
     except sqlite3.IntegrityError:          # the UNIQUE rule on username
         return False, "That username is already taken."
     return True, "Registered. You can log in now."
@@ -101,3 +102,5 @@ def migrate_users_file(conn, path):
                 add_user(conn, name, password_hash)
                 added += 1
     return added
+
+

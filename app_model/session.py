@@ -15,6 +15,9 @@ def init_session():
     
     if "login_attempts" not in st.session_state:
         st.session_state["login_attempts"] = 0    
+        
+    if "pending_user" not in st.session_state:
+        st.session_state["pending_user"] = None  # holds user info while waiting for 2FA
     
 
 
@@ -29,6 +32,7 @@ def log_out():
     st.session_state["logged_in"] = False
     st.session_state["username"] = ""
     st.session_state["role"] = ""
+    st.session_state["pending_user"] = None
 
 
 def require_login():

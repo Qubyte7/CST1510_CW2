@@ -1,7 +1,6 @@
 """
-main.py - Week 11: the home page. Register and log in here.
+This is the landing page for the user to register and login
 
-Run it:  streamlit run main.py
 """
 
 import streamlit as st
@@ -10,14 +9,17 @@ from app_model.db import connect_database
 from app_model.schema import create_user_table
 from app_model.session import init_session, log_in, log_out, pasword_strength_check
 from app_model.users import get_user, login_user, register_user
+import io
+import pyotp
+import qrcode
 
-st.set_page_config(page_title="CST1510 Data App", layout="wide")
+st.set_page_config(page_title="Terra Pulse", layout="wide")
 init_session()
 
 conn = connect_database()
 create_user_table(conn)
 
-st.title("CST1510 Data App")
+st.title("Terra Pulse")
 
 if st.session_state["logged_in"]:
     st.success(f"You are logged in as {st.session_state['username']}.")
@@ -28,12 +30,36 @@ if st.session_state["logged_in"]:
 else:
     login_tab, register_tab = st.tabs(["Log in", "Register"])
 
+
     with login_tab:
             if st.session_state["login_attempts"] >= 3:
                 st.error("Too many failed login attempts.")
                 if st.button("Reset attempts"):
                     st.session_state["login_attempts"] = 0
                     st.rerun()
+
+            elif st.session_state["pending_user"] is not None:
+                
+                # Step 2 of login: ask for the 6-digit 2FA code
+                pending = st.session_state["pending_user"]
+                st.info(f"Password verified for **{pending['username']}**. Enter your 2FA code.")
+                otp_code = st.text_input("6-digit Authenticator code")
+
+                if st.button("Verify 2FA"):
+                    totp = pyotp.TOTP(pending["secret"])
+                    if totp.verify(otp_code.strip()):
+                        # 2FA passed: complete login and clear waiting room
+                        log_in(pending["username"], pending["role"])
+                        st.session_state["pending_user"] = None
+                        st.session_state["login_attempts"] = 0
+                        st.rerun()
+                    else:
+                        st.error("Invalid or expired 2FA code.")
+
+                if st.button("Cancel"):
+                    st.session_state["pending_user"] = None
+                    st.rerun()
+
             else:
                 with st.form("login_form"):
                     username = st.text_input("Username")
@@ -44,20 +70,30 @@ else:
                     ok, message = login_user(conn, username, password)
                     if ok:
                         user = get_user(conn, username.strip())
-                        log_in(user[1], user[3])
-                        st.session_state["login_attempts"] = 0
-                        st.rerun()
+                        if user[4] is None:
+                            # Legacy account created before 2FA existed: log in directly
+                            log_in(user[1], user[3])
+                            st.session_state["login_attempts"] = 0
+                            st.rerun()
+                        else:
+                            # Save user in waiting room and rerun to show 2FA box
+                            st.session_state["pending_user"] = {
+                                "username": user[1],
+                                "role": user[3],
+                                "secret": user[4],
+                            }
+                            st.rerun()
                     else:
                         st.session_state["login_attempts"] += 1
                         if st.session_state["login_attempts"] >= 3:
                             st.rerun()
                         st.error(message)
                         st.write(f"Attempts used: {st.session_state['login_attempts']} / 3")
-                        
+                                        
     with register_tab:
-            new_name = st.text_input("Choose a username")
+            new_name = st.text_input("Username")
             new_password = st.text_input(
-                "Choose a password (8+ characters)", type="password", live=True
+                "Password (8+ characters)", type="password", live=True
             )
 
             score = 0
@@ -83,6 +119,20 @@ else:
                     ok, message = register_user(conn, new_name, new_password)
                     if ok:
                         st.success(message)
+                        
+                        # lets get the user so that we can get totp secret
+                        new_user = get_user(conn, new_name.strip())
+                        secret = new_user[4]
+                        
+                        # create the standard otpauth:// link for Authenticator apps
+                        uri = pyotp.totp.TOTP(secret).provisioning_uri(
+                            name=new_user[1], issuer_name="Terra Pulse"
+                        )
+                        # Render QR code in memory
+                        img = qrcode.make(uri)
+                        buf = io.BytesIO()
+                        img.save(buf, format="PNG")
+                        st.image(buf.getvalue(), caption="Scan this QR code in Google Authenticator or Authy")
                     else:
                         st.error(message)
 
