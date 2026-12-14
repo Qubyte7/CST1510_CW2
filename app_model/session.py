@@ -15,8 +15,8 @@ def init_session():
         st.session_state["username"] = ""
         st.session_state["role"] = ""
         st.session_state["pending_user"] = None
+        st.session_state["token"] = ""
 
-        # If the browser was refreshed, check if a valid token is still in the URL
         token = st.query_params.get("token")
         if token:
             conn = connect_database()
@@ -26,23 +26,25 @@ def init_session():
                 st.session_state["logged_in"] = True
                 st.session_state["username"] = user[1]
                 st.session_state["role"] = user[3]
+                st.session_state["token"] = token
 
     if "login_attempts" not in st.session_state:
         st.session_state["login_attempts"] = 0
-
 
 def log_in(username, role):
     st.session_state["logged_in"] = True
     st.session_state["username"] = username
     st.session_state["role"] = role
 
-    # Generate a random token, save it in app.db, and store it in the URL
+    # 1. Create the token first
     token = secrets.token_urlsafe(16)
+
+    # 2. Save it in app.db, session_state, and the URL
     conn = connect_database()
     set_session_token(conn, username, token)
     conn.close()
+    st.session_state["token"] = token
     st.query_params["token"] = token
-
 
 def log_out():
     # Clear the token from app.db and the URL so refresh stays logged out
@@ -56,6 +58,7 @@ def log_out():
     st.session_state["username"] = ""
     st.session_state["role"] = ""
     st.session_state["pending_user"] = None
+    st.session_state["token"] = ""
 
 def require_login():
     """Put this at the top of every page that needs a login. Logged out? The page stops here."""
@@ -63,6 +66,11 @@ def require_login():
     if not st.session_state["logged_in"]:
         st.warning("Please log in first: go to the Home page.")
         st.stop()
+
+    # Keep the token in the URL when navigating between pages
+    if st.session_state.get("token") and "token" not in st.query_params:
+        st.query_params["token"] = st.session_state["token"]
+
     st.sidebar.write(f"Logged in as **{st.session_state['username']}**")
 
 def pasword_strength_check(password):

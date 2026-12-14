@@ -117,6 +117,11 @@ def apply_theme():
             opacity: 0.9;
             color: #FFFFFF;
         }}
+        /* KPI metric labels and values */
+        [data-testid="stMetricLabel"],
+        [data-testid="stMetricValue"] {{
+            color: {palette["text"]} !important;
+        }}
         </style>
         """,
         unsafe_allow_html=True,
