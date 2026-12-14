@@ -1,4 +1,10 @@
+import base64
+from pathlib import Path
 import streamlit as st
+
+
+LOGO_PATH = "./static/images/tera_pulse_logo.svg"
+FONT_PATH = "./static/fonts/SotechRegular.ttf"
 
 DARK_THEME = {
     "bg": "#0D0E12",
@@ -13,9 +19,9 @@ DARK_THEME = {
 }
 
 LIGHT_THEME = {
-    "bg": "#EEF1F6",          # soft cool gray canvas (easy on the eyes)
-    "sidebar_bg": "#F7F8FB",  # slightly lighter sidebar
-    "card": "#FFFFFF",        # crisp white cards floating on the gray canvas
+    "bg": "#EEF1F6",
+    "sidebar_bg": "#F7F8FB",
+    "card": "#FFFFFF",
     "input_bg": "#F8FAFC",
     "border": "#E2E6EF",
     "text": "#111827",
@@ -25,18 +31,100 @@ LIGHT_THEME = {
 }
 
 
-def apply_theme():
-    """Render the sidebar theme toggle and inject consistent CSS for the active page."""
-    # Remember the user's theme choice across reruns and pages
-    if "dark_mode" not in st.session_state:
-        st.session_state["dark_mode"] = True
+def _to_base64(file_path):
+    """Read a local file and return a base64 string, or None if missing."""
+    path = Path(file_path)
+    if not path.exists():
+        return None
+    return base64.b64encode(path.read_bytes()).decode("utf-8")
 
-    st.sidebar.toggle("Dark mode", key="dark_mode")
-    palette = DARK_THEME if st.session_state["dark_mode"] else LIGHT_THEME
+
+def _build_font_css():
+    """Create a @font-face rule from a local .ttf, .otf, or .woff2 file."""
+    font_b64 = _to_base64(FONT_PATH)
+    if not font_b64:
+        return ""
+
+    ext = Path(FONT_PATH).suffix.lower()
+    format_map = {
+        ".ttf": "truetype",
+        ".otf": "opentype",
+        ".woff2": "woff2",
+        ".woff": "woff",
+    }
+    font_format = format_map.get(ext, "truetype")
+    mime_ext = ext.lstrip(".")
+
+    return f"""
+    @font-face {{
+        font-family: 'TerraBrandFont';
+        src: url(data:font/{mime_ext};base64,{font_b64}) format('{font_format}');
+        font-weight: normal;
+        font-style: normal;
+    }}
+    """
+
+
+def apply_theme():
+    """Render the custom sidebar brand, theme toggle, and consistent CSS."""
+    if "is_dark" not in st.session_state:
+        st.session_state["is_dark"] = True
+
+    is_logged_in = st.session_state.get("logged_in", False)
+    palette = DARK_THEME if st.session_state["is_dark"] else LIGHT_THEME
+    font_css = _build_font_css()
+
+    if is_logged_in:
+        # Render a larger logo next to the Terra Pulse title in the sidebar
+        logo_b64 = _to_base64(LOGO_PATH)
+        if logo_b64:
+            logo_html = (
+                f'<img src="data:image/svg+xml;base64,{logo_b64}" '
+                f'style="width: 42px; height: 42px; object-fit: contain;" />'
+            )
+        else:
+            logo_html = ""
+
+        st.sidebar.markdown(
+            f"""
+            <div style="display: flex; align-items: center; gap: 12px; padding: 4px 0 14px 0;">
+                {logo_html}
+                <span style="
+                    font-family: 'TerraBrandFont', sans-serif;
+                    font-size: 1.5rem;
+                    font-weight: 700;
+                    letter-spacing: 0.5px;
+                    color: {palette["text"]};
+                ">Terra Pulse</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+        st.session_state["is_dark"] = st.sidebar.toggle(
+            "Dark mode", value=st.session_state["is_dark"]
+        )
+        sidebar_css = """
+        /* Hide the main link from the sidebar menu once logged in */
+        [data-testid="stSidebarNav"] ul li:first-child {
+            display: none;
+        }
+        """
+    else:
+        sidebar_css = """
+        /* Hide the sidebar completely on the login and register screen */
+        [data-testid="stSidebar"],
+        [data-testid="collapsedControl"] {
+            display: none;
+        }
+        """
 
     st.markdown(
         f"""
         <style>
+        {font_css}
+        {sidebar_css}
+
         /* Main app background and text */
         [data-testid="stAppViewContainer"] {{
             background-color: {palette["bg"]};
@@ -54,6 +142,17 @@ def apply_theme():
         [data-testid="stAppViewContainer"] label,
         [data-testid="stAppViewContainer"] .stMarkdown p {{
             color: {palette["text"]};
+        }}
+
+        /* Apply your custom font to page titles too */
+        [data-testid="stAppViewContainer"] h1 {{
+            font-family: 'TerraBrandFont', sans-serif;
+        }}
+
+        /* KPI metric labels and values */
+        [data-testid="stMetricLabel"],
+        [data-testid="stMetricValue"] {{
+            color: {palette["text"]} !important;
         }}
 
         /* Sidebar surface, nav links, and toggle label */
@@ -86,7 +185,7 @@ def apply_theme():
             box-shadow: {palette["shadow"]};
         }}
 
-        /* Input boxes (text_input, password, etc.) */
+        /* Input boxes such as text_input and number_input */
         [data-baseweb="input"] > div {{
             background-color: {palette["input_bg"]} !important;
             border: 1px solid {palette["border"]} !important;
@@ -116,11 +215,6 @@ def apply_theme():
         div.stButton > button:hover, div.stFormSubmitButton > button:hover {{
             opacity: 0.9;
             color: #FFFFFF;
-        }}
-        /* KPI metric labels and values */
-        [data-testid="stMetricLabel"],
-        [data-testid="stMetricValue"] {{
-            color: {palette["text"]} !important;
         }}
         </style>
         """,

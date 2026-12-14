@@ -10,11 +10,11 @@ from app_model.records import count_records, get_all_records, get_columns, searc
 from app_model.session import require_login
 from app_model.theme import apply_theme
 
-st.set_page_config(page_title="Terra Pulse | Data", layout="wide")
+st.set_page_config(page_title="Terra Pulse", layout="wide", page_icon= "./static/images/favicon.ico")
 apply_theme()       # consistent dark/light theme + rounded cards
 require_login()     # protect page (and keep URL token on refresh)
 
-st.title("Terra Pulse — Data Explorer")
+st.title("Data Explorer")
 conn = connect_database()
 
 try:

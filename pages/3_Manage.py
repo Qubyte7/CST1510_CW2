@@ -11,7 +11,7 @@ from app_model.records import add_record, delete_record, get_all_records, get_co
 from app_model.session import require_login
 from app_model.theme import apply_theme
 
-st.set_page_config(page_title="Terra Pulse | Manage", layout="wide")
+st.set_page_config(page_title="Terra Pulse", layout="wide", page_icon= "./static/images/favicon.ico")
 apply_theme()       # Apply the shared dark or light theme
 require_login()     # Protect this page and keep the URL token on refresh
 

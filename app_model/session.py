@@ -61,10 +61,12 @@ def log_out():
     st.session_state["token"] = ""
 
 def require_login():
-    """Put this at the top of every page that needs a login. Logged out? The page stops here."""
+    """Protect pages that need a login and show sidebar controls."""
     init_session()
     if not st.session_state["logged_in"]:
-        st.warning("Please log in first: go to the Home page.")
+        st.warning("Please log in first to view this page.")
+        if st.button("Go to Login"):
+            st.switch_page("main.py")
         st.stop()
 
     # Keep the token in the URL when navigating between pages
@@ -72,7 +74,10 @@ def require_login():
         st.query_params["token"] = st.session_state["token"]
 
     st.sidebar.write(f"Logged in as **{st.session_state['username']}**")
-
+    if st.sidebar.button("Log out"):
+        log_out()
+        st.switch_page("main.py")
+        
 def pasword_strength_check(password):
     special_characters = "!@#$%^&*"
     counter = 0

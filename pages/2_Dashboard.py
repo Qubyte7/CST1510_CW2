@@ -12,7 +12,7 @@ from app_model.records import get_all_records
 from app_model.session import require_login
 from app_model.theme import apply_theme
 
-st.set_page_config(page_title="Terra Pulse | Dashboard", layout="wide")
+st.set_page_config(page_title="Terra Pulse", layout="wide", page_icon= "./static/images/favicon.ico")
 apply_theme()       # applying theme
 require_login()     # protect page
 
