@@ -8,7 +8,7 @@ import streamlit as st
 
 from app_model.db import connect_database
 from app_model.schema import create_user_table
-from app_model.session import init_session, log_in, log_out
+from app_model.session import init_session, log_in, log_out, pasword_strength_check
 from app_model.users import get_user, login_user, register_user
 
 st.set_page_config(page_title="CST1510 Data App", layout="wide")
@@ -43,19 +43,35 @@ else:
                 st.error(message)
 
     with register_tab:
-        with st.form("register_form"):
             new_name = st.text_input("Choose a username")
-            new_password = st.text_input("Choose a password (8+ characters)", type="password")
-            confirm = st.text_input("Confirm password", type="password")
-            registered = st.form_submit_button("Register")
-        if registered:
-            if new_password != confirm:
-                st.error("The two passwords do not match.")
-            else:
-                ok, message = register_user(conn, new_name, new_password)
-                if ok:
-                    st.success(message)
+            new_password = st.text_input(
+                "Choose a password (8+ characters)", type="password", live=True
+            )
+
+            score = 0
+            if new_password:
+                score = pasword_strength_check(new_password)
+                st.progress(score / 3)
+                if score <= 1:
+                    st.error("Strength: Weak")
+                elif score == 2:
+                    st.warning("Strength: Medium")
                 else:
-                    st.error(message)
+                    st.success("Strength: Strong")
+
+            confirm = st.text_input("Confirm password", type="password")
+            registered = st.button("Register")
+
+            if registered:
+                if score < 3:
+                    st.error("Please choose a stronger password before registering.")
+                elif new_password != confirm:
+                    st.error("The two passwords do not match.")
+                else:
+                    ok, message = register_user(conn, new_name, new_password)
+                    if ok:
+                        st.success(message)
+                    else:
+                        st.error(message)
 
 conn.close()

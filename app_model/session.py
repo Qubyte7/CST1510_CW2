@@ -32,3 +32,38 @@ def require_login():
         st.warning("Please log in first: go to the Home page.")
         st.stop()
     st.sidebar.write(f"Logged in as **{st.session_state['username']}**")
+
+def pasword_strength_check(password):
+    special_characters = "!@#$%^&*"
+    counter = 0
+    upper_case_letters = 0
+    
+    score = 0
+    
+
+    for character in special_characters:
+        if character in password:
+            counter +=1
+
+    for char in password:
+        if char.isupper():
+            upper_case_letters +=1
+            
+    if len(password) < 8:
+        st.write("password must be at least 8 characters")
+    else:
+        score+=1
+    
+    if counter == 0:
+        st.write("password must contain a special character")
+    else:
+        score+=1
+    
+    if upper_case_letters == 0:
+        st.write("Passwor must have atleast one upper case letter")
+    else:
+        score +=1
+    
+    return score
+    
+        

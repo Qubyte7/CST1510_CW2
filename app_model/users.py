@@ -10,7 +10,7 @@ import sqlite3
 import bcrypt
 
 
-# ---- passwords (Week 9) -----------------------------------------------------
+# ---- passwords -----------------------------------------------------
 
 def generate_hash(password):
     """Turn a password into a bcrypt hash (returned as text)."""
