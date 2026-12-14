@@ -11,12 +11,18 @@ def init_session():
         st.session_state["logged_in"] = False
         st.session_state["username"] = ""
         st.session_state["role"] = ""
+        st.session_state["login_attempts"]=0
+    
+    if "login_attempts" not in st.session_state:
+        st.session_state["login_attempts"] = 0    
+    
 
 
-def log_in(username, role):
+def log_in(username, role, ):
     st.session_state["logged_in"] = True
     st.session_state["username"] = username
     st.session_state["role"] = role
+
 
 
 def log_out():

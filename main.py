@@ -29,19 +29,31 @@ else:
     login_tab, register_tab = st.tabs(["Log in", "Register"])
 
     with login_tab:
-        with st.form("login_form"):
-            username = st.text_input("Username")
-            password = st.text_input("Password", type="password")
-            submitted = st.form_submit_button("Log in")
-        if submitted:
-            ok, message = login_user(conn, username, password)
-            if ok:
-                user = get_user(conn, username.strip())
-                log_in(user[1], user[3])          # the username and role stored in the database
-                st.rerun()
+            if st.session_state["login_attempts"] >= 3:
+                st.error("Too many failed login attempts.")
+                if st.button("Reset attempts"):
+                    st.session_state["login_attempts"] = 0
+                    st.rerun()
             else:
-                st.error(message)
+                with st.form("login_form"):
+                    username = st.text_input("Username")
+                    password = st.text_input("Password", type="password")
+                    submitted = st.form_submit_button("Log in")
 
+                if submitted:
+                    ok, message = login_user(conn, username, password)
+                    if ok:
+                        user = get_user(conn, username.strip())
+                        log_in(user[1], user[3])
+                        st.session_state["login_attempts"] = 0
+                        st.rerun()
+                    else:
+                        st.session_state["login_attempts"] += 1
+                        if st.session_state["login_attempts"] >= 3:
+                            st.rerun()
+                        st.error(message)
+                        st.write(f"Attempts used: {st.session_state['login_attempts']} / 3")
+                        
     with register_tab:
             new_name = st.text_input("Choose a username")
             new_password = st.text_input(
