@@ -1,0 +1,8 @@
+
+# We will write our custom colors to make our site look good
+[theme]
+base = "dark"
+primaryColor = "#7C5CFF"             
+backgroundColor = "#0D0E12"          
+secondaryBackgroundColor = "#16181E" 
+font = "sans serif"

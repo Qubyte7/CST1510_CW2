@@ -9,11 +9,13 @@ from app_model.db import connect_database
 from app_model.schema import create_user_table
 from app_model.session import init_session, log_in, log_out, pasword_strength_check
 from app_model.users import get_user, login_user, register_user, update_password
+from app_model.theme import apply_theme
 import io
 import pyotp
 import qrcode
 
 st.set_page_config(page_title="Terra Pulse", layout="wide")
+apply_theme()
 init_session()
 
 conn = connect_database()
