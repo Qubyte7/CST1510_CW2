@@ -1,39 +1,61 @@
 """
-session.py - Week 11: remember who is logged in. (st.session_state survives page reruns.)
+This module help us to remember who is logged in
 """
 
+import secrets
 import streamlit as st
+from app_model.db import connect_database
+from app_model.users import get_user_by_token, set_session_token
 
 
 def init_session():
-    """Make sure the three login values exist."""
+    """Make sure login values exist, and restore login from URL token if refreshed."""
     if "logged_in" not in st.session_state:
         st.session_state["logged_in"] = False
         st.session_state["username"] = ""
         st.session_state["role"] = ""
-        st.session_state["login_attempts"]=0
-    
+        st.session_state["pending_user"] = None
+
+        # If the browser was refreshed, check if a valid token is still in the URL
+        token = st.query_params.get("token")
+        if token:
+            conn = connect_database()
+            user = get_user_by_token(conn, token)
+            conn.close()
+            if user is not None:
+                st.session_state["logged_in"] = True
+                st.session_state["username"] = user[1]
+                st.session_state["role"] = user[3]
+
     if "login_attempts" not in st.session_state:
-        st.session_state["login_attempts"] = 0    
-        
-    if "pending_user" not in st.session_state:
-        st.session_state["pending_user"] = None  # holds user info while waiting for 2FA
-    
+        st.session_state["login_attempts"] = 0
 
 
-def log_in(username, role, ):
+def log_in(username, role):
     st.session_state["logged_in"] = True
     st.session_state["username"] = username
     st.session_state["role"] = role
 
+    # Generate a random token, save it in app.db, and store it in the URL
+    token = secrets.token_urlsafe(16)
+    conn = connect_database()
+    set_session_token(conn, username, token)
+    conn.close()
+    st.query_params["token"] = token
 
 
 def log_out():
+    # Clear the token from app.db and the URL so refresh stays logged out
+    if st.session_state.get("username"):
+        conn = connect_database()
+        set_session_token(conn, st.session_state["username"], None)
+        conn.close()
+    st.query_params.clear()
+
     st.session_state["logged_in"] = False
     st.session_state["username"] = ""
     st.session_state["role"] = ""
     st.session_state["pending_user"] = None
-
 
 def require_login():
     """Put this at the top of every page that needs a login. Logged out? The page stops here."""

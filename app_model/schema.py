@@ -16,4 +16,11 @@ def create_user_table(conn):
         cur.execute("ALTER TABLE users ADD COLUMN totp_secret TEXT")
     except sqlite3.OperationalError:
         pass  # column already exists
+    
+    try:
+        cur.execute("ALTER TABLE users ADD COLUMN session_token TEXT")
+        
+    except sqlite3.OperationalError:
+        pass
+
     conn.commit()

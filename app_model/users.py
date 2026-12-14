@@ -113,3 +113,18 @@ def migrate_users_file(conn, path):
     return added
 
 
+def set_session_token(conn, username, token):
+    """Save or clear a user's remember-me token in the database."""
+    cur = conn.cursor()
+    cur.execute(
+        "UPDATE users SET session_token = ? WHERE username = ?",
+        (token, username),
+    )
+    conn.commit()
+
+
+def get_user_by_token(conn, token):
+    """Find a user by their remember-me token, or return None."""
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM users WHERE session_token = ?", (token,))
+    return cur.fetchone()
