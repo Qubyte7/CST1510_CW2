@@ -23,7 +23,7 @@ conn = connect_database()
 create_user_table(conn)
 ensure_records_table(conn)
 
-
+st.image("./static/images/tera_pulse_logo.svg")
 st.title("Terra Pulse")
 
 if st.session_state["logged_in"]:
