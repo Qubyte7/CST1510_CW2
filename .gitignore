@@ -9,3 +9,4 @@ DATA/users.txt
 .streamlit/secrets.toml
 practice/
 requirements.txt
+.vscode

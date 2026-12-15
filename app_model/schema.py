@@ -24,3 +24,17 @@ def create_user_table(conn):
         pass
 
     conn.commit()
+    
+    
+def ai_chat_history(conn):
+    """ Create a table for recording history with ai conversation"""
+    cur = conn.cursor()
+    cur.execute ("""
+                 CREATE TABLE IF NOT EXISTS ai_chat_history (
+                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+                     username TEXT NOT NULL,
+                     role TEXT NOT NULL,
+                     content TEXT NO NULL
+                 )
+                 """)
+    conn.commit()
