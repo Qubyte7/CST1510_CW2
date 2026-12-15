@@ -10,6 +10,7 @@ from app_model.schema import create_user_table
 from app_model.session import init_session, log_in, log_out, pasword_strength_check
 from app_model.users import get_user, login_user, register_user, update_password
 from app_model.theme import apply_theme
+from app_model.records import ensure_records_table
 import io
 import pyotp
 import qrcode
@@ -20,6 +21,8 @@ init_session()
 
 conn = connect_database()
 create_user_table(conn)
+ensure_records_table(conn)
+
 
 st.title("Terra Pulse")
 

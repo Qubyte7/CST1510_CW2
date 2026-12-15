@@ -6,6 +6,8 @@ Each row can be found by its row_id (SQLite's built-in rowid).
 """
 
 import pandas as pd
+from pathlib import Path
+from fetch_data import PARAMS, RECORDS_KEY, URL, get_data, make_table, save_data, tidy_data
 
 TABLE = "records"
 
@@ -74,3 +76,20 @@ def delete_record(conn, row_id):
     cur.execute(f"DELETE FROM {TABLE} WHERE rowid = ?", (row_id,))
     conn.commit()
     return cur.rowcount
+
+
+def ensure_records_table(conn):
+    """Create and populate the records table automatically if it is missing."""
+    cur = conn.cursor()
+    cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name=?", (TABLE,))
+    if cur.fetchone() is None:
+        raw_path = Path("DATA/raw.csv")
+        if not raw_path.exists():
+            # Fetch fresh earthquake data from USGS if raw.csv is not in the repo
+            data = get_data(URL, PARAMS)
+            if data is not None:
+                table = make_table(data, RECORDS_KEY)
+                table = tidy_data(table)
+                save_data(table, raw_path)
+        if raw_path.exists():
+            load_csv(conn, raw_path)
