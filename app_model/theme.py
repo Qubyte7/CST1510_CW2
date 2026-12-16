@@ -75,41 +75,42 @@ def apply_theme():
     font_css = _build_font_css()
 
     if is_logged_in:
-        # Render a larger logo next to the Terra Pulse title in the sidebar
-        logo_b64 = _to_base64(LOGO_PATH)
-        if logo_b64:
+            # 1. Top of sidebar: Logo and Terra Pulse title
+            logo_b64 = _to_base64(LOGO_PATH)
             logo_html = (
                 f'<img src="data:image/svg+xml;base64,{logo_b64}" '
                 f'style="width: 42px; height: 42px; object-fit: contain;" />'
+                if logo_b64
+                else ""
             )
-        else:
-            logo_html = ""
 
-        st.sidebar.markdown(
-            f"""
-            <div style="display: flex; align-items: center; gap: 12px; padding: 4px 0 14px 0;">
-                {logo_html}
-                <span style="
-                    font-family: 'TerraBrandFont', sans-serif;
-                    font-size: 1.5rem;
-                    font-weight: 700;
-                    letter-spacing: 0.5px;
-                    color: {palette["text"]};
-                ">Terra Pulse</span>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+            st.sidebar.markdown(
+                f"""
+                <div style="display: flex; align-items: center; gap: 12px; padding: 4px 0 18px 0;">
+                    {logo_html}
+                    <span style="
+                        font-family: 'SotechRegular', sans-serif;
+                        font-size: 1.5rem;
+                        font-weight: 700;
+                        letter-spacing: 0.5px;
+                        color: {palette["text"]};
+                    ">Terra Pulse</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-        st.session_state["is_dark"] = st.sidebar.toggle(
-            "Dark mode", value=st.session_state["is_dark"]
-        )
-        sidebar_css = """
-        /* Hide the main link from the sidebar menu once logged in */
-        [data-testid="stSidebarNav"] ul li:first-child {
-            display: none;
-        }
-        """
+            # 2. Middle of sidebar: Main navigation links
+            st.sidebar.page_link("pages/2_Dashboard.py", label="Dashboard", icon=":material/dashboard:")
+            st.sidebar.page_link("pages/1_Data.py", label="Data Explorer", icon=":material/table_chart:")
+            st.sidebar.page_link("pages/3_Manage.py", label="Manage Records", icon=":material/edit_note:")
+            st.sidebar.page_link("pages/4_AI_Assistant.py", label="AI Assistant", icon=":material/smart_toy:")
+
+            # 3. Bottom of sidebar: Divider and Settings link with icon
+            st.sidebar.divider()
+            st.sidebar.page_link("pages/5_Settings.py", label="Settings", icon=":material/settings:")
+
+            sidebar_css = ""
     else:
         sidebar_css = """
         /* Hide the sidebar completely on the login and register screen */

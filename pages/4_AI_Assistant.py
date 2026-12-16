@@ -109,12 +109,6 @@ username = st.session_state["username"]
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = get_chat_history(conn, username)
 
-with action_col:
-    st.write("")  # Alignment spacing
-    if st.button("Clear Chat", use_container_width=True):
-        clear_chat_history(conn, username)
-        st.session_state["chat_messages"] = []
-        st.rerun()
 
 # 6. Render Previous Conversation
 for msg in st.session_state["chat_messages"]:

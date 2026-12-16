@@ -30,6 +30,9 @@ def init_session():
 
     if "login_attempts" not in st.session_state:
         st.session_state["login_attempts"] = 0
+    
+    if "lockout_until" not in st.session_state:
+        st.session_state["lockout_until"] = 0.0
 
 def log_in(username, role):
     st.session_state["logged_in"] = True
@@ -73,10 +76,7 @@ def require_login():
     if st.session_state.get("token") and "token" not in st.query_params:
         st.query_params["token"] = st.session_state["token"]
 
-    st.sidebar.write(f"Logged in as **{st.session_state['username']}**")
-    if st.sidebar.button("Log out"):
-        log_out()
-        st.switch_page("main.py")
+    st.sidebar.write(f"Hello **{st.session_state['username']}**")
         
 def pasword_strength_check(password):
     special_characters = "!@#$%^&*"
