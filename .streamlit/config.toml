@@ -1,11 +1,35 @@
-
-# We will write our custom colors to make our site look good
-[theme]
-base = "dark"
-primaryColor = "#7C5CFF"             
-backgroundColor = "#0D0E12"          
-secondaryBackgroundColor = "#16181E" 
-font = "sans serif"
-
 [client]
 showSidebarNavigation = false
+
+[theme]
+primaryColor = "#7C5CFF"
+baseRadius = "14px"
+buttonRadius = "10px"
+showWidgetBorder = true
+showSidebarBorder = true
+
+[theme.light]
+primaryColor = "#7C5CFF"
+backgroundColor = "#EEF1F6"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#111827"
+borderColor = "#DCE1EB"
+
+[theme.light.sidebar]
+backgroundColor = "#F7F8FB"
+secondaryBackgroundColor = "#EEF1F6"
+textColor = "#111827"
+borderColor = "#DCE1EB"
+
+[theme.dark]
+primaryColor = "#7C5CFF"
+backgroundColor = "#0D0E12"
+secondaryBackgroundColor = "#16181E"
+textColor = "#F8FAFC"
+borderColor = "#262933"
+
+[theme.dark.sidebar]
+backgroundColor = "#13151B"
+secondaryBackgroundColor = "#1E2028"
+textColor = "#F8FAFC"
+borderColor = "#262933"

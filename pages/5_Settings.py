@@ -133,10 +133,6 @@ with data_tab:
 with appearance_tab:
     with st.container(border=True):
         st.subheader("Theme")
-        current_dark = st.session_state.get("is_dark", True)
-        new_dark = st.toggle("Dark mode", value=current_dark)
-        if new_dark != current_dark:
-            st.session_state["is_dark"] = new_dark
-            st.rerun()
-
+        st.info("To switch cleanly between Light, Dark, and System themes, open the top right menu (⋮) and choose Settings.")
+        
 conn.close()

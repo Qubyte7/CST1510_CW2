@@ -9,7 +9,7 @@ from app_model.analyzer import EarthquakeAnalyzer
 from app_model.db import connect_database
 from app_model.records import ensure_records_table, get_all_records
 from app_model.session import require_login
-from app_model.theme import apply_theme
+from app_model.theme import apply_theme,is_dark_theme
 
 st.set_page_config(
     page_title="Terra Pulse",
@@ -77,7 +77,7 @@ with c4:
         st.metric("Avg Depth (km)", kpis["avg_depth"])
 
 # Match Plotly theme to the global is_dark toggle
-plotly_template = "plotly_dark" if st.session_state.get("is_dark", True) else "plotly_white"
+plotly_template = "plotly_dark" if is_dark_theme() else "plotly_white"
 
 # Interactive Earthquake Map
 with st.container(border=True):
