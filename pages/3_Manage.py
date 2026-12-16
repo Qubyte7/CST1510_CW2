@@ -1,22 +1,141 @@
 """
-
-Add, edit, and delete earthquake records in the database.
+pages/3_Manage.py
+Add, edit, and delete earthquake records with unique ID checks and instant feedback.
 """
 
+import ast
+import time
 import pandas as pd
 import streamlit as st
 
 from app_model.db import connect_database
-from app_model.records import add_record, delete_record, get_all_records, get_columns, update_record
+from app_model.records import (
+    add_record,
+    delete_record,
+    ensure_records_table,
+    get_all_records,
+    get_columns,
+    update_record,
+)
 from app_model.session import require_login
 from app_model.theme import apply_theme
 
-st.set_page_config(page_title="Terra Pulse", layout="wide", page_icon= "./static/images/favicon.ico")
-apply_theme()       # Apply the shared dark or light theme
-require_login()     # Protect this page and keep the URL token on refresh
+st.set_page_config(
+    page_title="Terra Pulse | Manage",
+    page_icon="static/images/favicon.ico",
+    layout="wide",
+)
+require_login()
+apply_theme()
 
-st.title("Manage Records")
+FIELD_INFO = {
+    "id": ("Event ID", "Unique earthquake ID, for example us7000abc1"),
+    "mag": ("Magnitude (0.0 to 10.0)", "Earthquake strength on the magnitude scale"),
+    "time": ("Timestamp (Unix milliseconds)", "Milliseconds since 1970, for example 1712345678000"),
+    "location": ("Location", "Place description, for example 10km NE of Tokyo, Japan"),
+    "alert": ("PAGER Alert Level", "Official USGS alert colour or blank if none"),
+    "tsunami": ("Tsunami Warning (0 = No, 1 = Yes)", "Set to 1 if a tsunami warning was issued"),
+    "sig": ("Significance Score (0 to 3000)", "Overall event significance calculated by USGS"),
+    "nst": ("Seismic Stations Count (nst)", "Number of seismic stations that reported the event"),
+    "magtype": ("Magnitude Type", "Measurement method such as ml, mw, mb, or md"),
+    "geometry_coordinates": (
+        "Coordinates [lon, lat, depth_km]",
+        "List of three numbers: longitude, latitude, and depth in km",
+    ),
+}
+
+VALID_ALERTS = ["", "green", "yellow", "orange", "red"]
+
+
+def validate_field(column, value):
+    """Validate a single column value for both Add and Edit forms."""
+    if column in ("id", "location", "magtype"):
+        if str(value).strip() == "":
+            return False, f"{FIELD_INFO.get(column, (column,))[0]} cannot be empty."
+
+    elif column == "mag":
+        if not (0.0 <= float(value) <= 10.0):
+            return False, "Magnitude must be between 0.0 and 10.0."
+
+    elif column == "time":
+        if int(value) <= 0:
+            return False, "Timestamp (milliseconds) must be a positive number."
+
+    elif column == "tsunami":
+        if int(value) not in (0, 1):
+            return False, "Tsunami must be 0 (No) or 1 (Yes)."
+
+    elif column == "alert":
+        if str(value) not in VALID_ALERTS:
+            return False, "Alert must be blank, green, yellow, orange, or red."
+
+    elif column == "sig":
+        if not (0 <= float(value) <= 3000):
+            return False, "Significance score must be between 0 and 3000."
+
+    elif column == "nst":
+        if not (0 <= float(value) <= 1000):
+            return False, "Seismic station count (nst) must be between 0 and 1000."
+
+    elif column == "geometry_coordinates":
+        try:
+            coords = ast.literal_eval(str(value).strip())
+            if not isinstance(coords, list) or len(coords) != 3:
+                return False, "Coordinates must be a list of 3 numbers: [lon, lat, depth_km]."
+            lon, lat, depth = float(coords[0]), float(coords[1]), float(coords[2])
+            if not (-180 <= lon <= 180):
+                return False, "Longitude must be between -180 and 180."
+            if not (-90 <= lat <= 90):
+                return False, "Latitude must be between -90 and 90."
+            if not (-10 <= depth <= 750):
+                return False, "Depth must be between -10 and 750 km."
+        except Exception:
+            return False, "Coordinates must look like [-117.5, 35.7, 8.2]."
+
+    return True, ""
+
+
+def render_field_input(container, column, is_numeric, key_prefix):
+    """Draw an appropriate input widget with units and helpful defaults."""
+    label, help_text = FIELD_INFO.get(column, (column, ""))
+    widget_key = f"{key_prefix}_{column}"
+
+    if column == "alert":
+        return container.selectbox(label, VALID_ALERTS, help=help_text, key=widget_key)
+    if column == "tsunami":
+        return container.selectbox(
+            label,
+            [0, 1],
+            format_func=lambda x: "0 (No)" if x == 0 else "1 (Yes)",
+            help=help_text,
+            key=widget_key,
+        )
+    if column == "mag":
+        return container.number_input(
+            label, min_value=0.0, max_value=10.0, value=4.5, step=0.1, help=help_text, key=widget_key
+        )
+    if column == "time":
+        default_ms = int(time.time() * 1000)
+        return container.number_input(
+            label, min_value=1, value=default_ms, step=1000, help=help_text, key=widget_key
+        )
+    if column == "geometry_coordinates":
+        return container.text_input(
+            label, value="[-117.5, 35.7, 8.2]", help=help_text, key=widget_key
+        )
+    if is_numeric:
+        return container.number_input(label, min_value=0.0, value=0.0, help=help_text, key=widget_key)
+    return container.text_input(label, help=help_text, key=widget_key)
+
+
+st.title("Terra Pulse: Manage Records")
+
+# Show flash feedback saved right before the last rerun
+if "manage_feedback" in st.session_state:
+    st.success(st.session_state.pop("manage_feedback"))
+
 conn = connect_database()
+ensure_records_table(conn)
 
 df = get_all_records(conn)
 if df.empty:
@@ -35,38 +154,56 @@ with st.container(border=True):
             values = {}
             left_col, right_col = st.columns(2)
 
-            # Place fields alternately into two columns so the form stays compact
             for index, column in enumerate(columns):
                 target_col = left_col if index % 2 == 0 else right_col
-                if is_number[column]:
-                    values[column] = target_col.number_input(column, value=0.0)
-                else:
-                    values[column] = target_col.text_input(column)
+                values[column] = render_field_input(target_col, column, is_number[column], "add")
 
             if st.form_submit_button("Add row"):
-                add_record(conn, values)
-                st.success("Row added.")
-                st.rerun()
+                errors = []
+                for col, val in values.items():
+                    ok, err_msg = validate_field(col, val)
+                    if not ok:
+                        errors.append(err_msg)
+
+                # Ensure Event ID is unique across existing rows
+                new_id = str(values.get("id", "")).strip()
+                if new_id and new_id in df["id"].astype(str).values:
+                    errors.append("That Event ID already exists. Please use a unique ID.")
+
+                if errors:
+                    for err in errors:
+                        st.error(err)
+                else:
+                    values["id"] = new_id
+                    add_record(conn, values)
+                    st.session_state["manage_feedback"] = f"Added earthquake record '{new_id}'."
+                    st.rerun()
 
     with edit_tab:
-        row_id = st.number_input("Row ID to edit", min_value=1, step=1, key="edit_id")
+        row_id = st.number_input("Row ID to edit", min_value=1, step=1, key="edit_row_id")
 
-        # Show a preview of the selected row so the user can verify it first
         preview = df[df["row_id"] == int(row_id)]
         if not preview.empty:
             st.dataframe(preview, use_container_width=True, hide_index=True)
         else:
             st.caption("No row found with that ID.")
 
-        column = st.selectbox("Column to change", columns, key="edit_col")
-        if is_number[column]:
-            new_value = st.number_input("New value", value=0.0, key="edit_number")
-        else:
-            new_value = st.text_input("New value", key="edit_text")
+        column = st.selectbox(
+            "Column to change",
+            columns,
+            format_func=lambda c: FIELD_INFO.get(c, (c,))[0],
+            key="edit_col",
+        )
+        new_value = render_field_input(st, column, is_number[column], "edit_val")
 
         if st.button("Save change"):
-            if update_record(conn, int(row_id), column, new_value):
-                st.success("Updated.")
+            ok, err_msg = validate_field(column, new_value)
+            if not ok:
+                st.error(err_msg)
+            elif column == "id" and str(new_value).strip() in df[df["row_id"] != int(row_id)]["id"].astype(str).values:
+                st.error("Another record already uses that Event ID.")
+            elif update_record(conn, int(row_id), column, new_value):
+                st.session_state["manage_feedback"] = f"Updated row {int(row_id)} ({column})."
                 st.rerun()
             else:
                 st.error("No row has that ID.")
@@ -74,7 +211,6 @@ with st.container(border=True):
     with delete_tab:
         delete_id = st.number_input("Row ID to delete", min_value=1, step=1, key="delete_id")
 
-        # Show the exact row that will be removed
         delete_preview = df[df["row_id"] == int(delete_id)]
         if not delete_preview.empty:
             st.dataframe(delete_preview, use_container_width=True, hide_index=True)
@@ -84,7 +220,7 @@ with st.container(border=True):
         sure = st.checkbox("Yes, delete it for good")
         if st.button("Delete row", disabled=not sure):
             if delete_record(conn, int(delete_id)):
-                st.success("Deleted.")
+                st.session_state["manage_feedback"] = f"Deleted row {int(delete_id)}."
                 st.rerun()
             else:
                 st.error("No row has that ID.")
