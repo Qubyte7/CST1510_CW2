@@ -46,6 +46,7 @@ def log_in(username, role):
     conn = connect_database()
     set_session_token(conn, username, token)
     conn.close()
+    
     st.session_state["token"] = token
     st.query_params["token"] = token
 

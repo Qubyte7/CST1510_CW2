@@ -1,18 +1,18 @@
 """
 pages/4_AI_Assistant.py
-Terra Pulse: Context-aware AI assistant grounded in earthquake data.
+Terra Pulse: Context aware AI assistant grounded in earthquake data.
 """
 
 import os
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-import pandas as pd
 import streamlit as st
 
-from app_model.chat import clear_chat_history, get_chat_history, save_chat_message
+from app_model.analyzer import EarthquakeAnalyzer
+from app_model.chat import get_chat_history, save_chat_message
 from app_model.db import connect_database
-from app_model.records import get_all_records
+from app_model.records import ensure_records_table, get_all_records
 from app_model.schema import ai_chat_history
 from app_model.session import require_login
 from app_model.theme import apply_theme
@@ -23,8 +23,8 @@ st.set_page_config(
     page_icon="static/images/favicon.ico",
     layout="wide",
 )
-apply_theme()
 require_login()
+apply_theme()
 
 load_dotenv()
 api_key = os.getenv("GEMINI_API_KEY")
@@ -43,6 +43,7 @@ client = genai.Client(api_key=api_key)
 # 2. Database Connection and Schema Setup
 conn = connect_database()
 ai_chat_history(conn)
+ensure_records_table(conn)
 
 df = get_all_records(conn)
 if df.empty:
@@ -50,41 +51,9 @@ if df.empty:
     conn.close()
     st.stop()
 
-# Convert timestamp datetime for the AI summary
-if "time" in df.columns:
-    df["datetime"] = pd.to_datetime(df["time"], unit="ms")
-
-
-# 3. Build Live Data Context from SQLite
-def build_data_summary(data):
-    total_quakes = len(data)
-    min_date = data["datetime"].min().strftime("%Y-%m-%d")
-    max_date = data["datetime"].max().strftime("%Y-%m-%d")
-    max_mag = round(data["mag"].max(), 2)
-    avg_mag = round(data["mag"].mean(), 2)
-    tsunamis = int((data["tsunami"] == 1).sum())
-
-    # Get the 5 strongest earthquakes
-    top_quakes = (
-        data.sort_values(by="mag", ascending=False)[["mag", "location", "datetime"]]
-        .head(5)
-        .to_string(index=False)
-    )
-
-    return f"""
-Current Earthquake Dataset Summary:
-- Total Earthquakes Recorded: {total_quakes}
-- Date Range: {min_date} to {max_date}
-- Highest Magnitude: {max_mag}
-- Average Magnitude: {avg_mag}
-- Total Tsunami Alerts: {tsunamis}
-
-Top 5 Strongest Earthquakes in the database:
-{top_quakes}
-"""
-
-
-data_summary = build_data_summary(df)
+# 3. Build Live Data Context using EarthquakeAnalyzer
+analyzer = EarthquakeAnalyzer(df)
+data_summary = analyzer.build_ai_summary()
 
 # 4. System Instruction: Your 4 Rules + Live Data Summary
 SYSTEM_INSTRUCTION = f"""
@@ -99,9 +68,8 @@ RULES:
 {data_summary}
 """
 
-# 5. UI Header and Clear Chat Button
-header_col, action_col = st.columns([4, 1])
-header_col.title("Terra Pulse AI Assistant")
+# 5. UI Header
+st.title("Terra Pulse AI Assistant")
 
 username = st.session_state["username"]
 
@@ -109,25 +77,22 @@ username = st.session_state["username"]
 if "chat_messages" not in st.session_state:
     st.session_state["chat_messages"] = get_chat_history(conn, username)
 
-
 # 6. Render Previous Conversation
 for msg in st.session_state["chat_messages"]:
     avatar_icon = "static/images/tera_pulse_logo.svg" if msg["role"] == "assistant" else None
     with st.chat_message(msg["role"], avatar=avatar_icon):
         st.write(msg["content"])
-        
+
 # 7. Chat Input and Gemini Response Generation
 user_prompt = st.chat_input("Ask about earthquake trends, locations, or magnitudes...")
 
 if user_prompt:
-    # Render and store user's message
     st.session_state["chat_messages"].append({"role": "user", "content": user_prompt})
     with st.chat_message("user"):
         st.write(user_prompt)
     save_chat_message(conn, username, "user", user_prompt)
 
-    # Call Gemini with System Instruction guardrail
-    with st.chat_message("assistant",avatar="static/images/tera_pulse_logo.svg"):
+    with st.chat_message("assistant", avatar="static/images/tera_pulse_logo.svg"):
         with st.spinner("Analyzing earthquake data..."):
             try:
                 response = client.models.generate_content(
@@ -141,7 +106,6 @@ if user_prompt:
                 ai_reply = response.text
                 st.write(ai_reply)
 
-                # Save AI response in session_state and SQLite
                 st.session_state["chat_messages"].append(
                     {"role": "assistant", "content": ai_reply}
                 )
