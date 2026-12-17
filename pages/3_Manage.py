@@ -1,6 +1,6 @@
 """
 pages/3_Manage.py
-Add, edit, and delete earthquake records with unique ID checks and instant feedback.
+Add, edit, and delete earthquake records with unique ID checks and persistent tab state.
 """
 
 import ast
@@ -130,10 +130,6 @@ def render_field_input(container, column, is_numeric, key_prefix):
 
 st.title("Terra Pulse: Manage Records")
 
-# Show flash feedback saved right before the last rerun
-if "manage_feedback" in st.session_state:
-    st.success(st.session_state.pop("manage_feedback"))
-
 conn = connect_database()
 ensure_records_table(conn)
 
@@ -147,9 +143,18 @@ columns = get_columns(conn)
 is_number = {c: pd.api.types.is_numeric_dtype(df[c]) for c in columns}
 
 with st.container(border=True):
-    add_tab, edit_tab, delete_tab = st.tabs(["Add a row", "Edit a value", "Delete a row"])
+    # Track the active tab in session state so reruns and Enter never reset to tab 1
+    add_tab, edit_tab, delete_tab = st.tabs(
+        ["Add a row", "Edit a value", "Delete a row"],
+        key="manage_tabs",
+        on_change="rerun",
+    )
 
     with add_tab:
+        if st.session_state.get("manage_feedback", (None,))[0] == "add":
+            _, msg = st.session_state.pop("manage_feedback")
+            st.success(msg)
+
         with st.form("add_form"):
             values = {}
             left_col, right_col = st.columns(2)
@@ -165,7 +170,6 @@ with st.container(border=True):
                     if not ok:
                         errors.append(err_msg)
 
-                # Ensure Event ID is unique across existing rows
                 new_id = str(values.get("id", "")).strip()
                 if new_id and new_id in df["id"].astype(str).values:
                     errors.append("That Event ID already exists. Please use a unique ID.")
@@ -176,10 +180,14 @@ with st.container(border=True):
                 else:
                     values["id"] = new_id
                     add_record(conn, values)
-                    st.session_state["manage_feedback"] = f"Added earthquake record '{new_id}'."
+                    st.session_state["manage_feedback"] = ("add", f"Added earthquake record '{new_id}'.")
                     st.rerun()
 
     with edit_tab:
+        if st.session_state.get("manage_feedback", (None,))[0] == "edit":
+            _, msg = st.session_state.pop("manage_feedback")
+            st.success(msg)
+
         row_id = st.number_input("Row ID to edit", min_value=1, step=1, key="edit_row_id")
 
         preview = df[df["row_id"] == int(row_id)]
@@ -203,12 +211,16 @@ with st.container(border=True):
             elif column == "id" and str(new_value).strip() in df[df["row_id"] != int(row_id)]["id"].astype(str).values:
                 st.error("Another record already uses that Event ID.")
             elif update_record(conn, int(row_id), column, new_value):
-                st.session_state["manage_feedback"] = f"Updated row {int(row_id)} ({column})."
+                st.session_state["manage_feedback"] = ("edit", f"Updated row {int(row_id)} ({column}).")
                 st.rerun()
             else:
                 st.error("No row has that ID.")
 
     with delete_tab:
+        if st.session_state.get("manage_feedback", (None,))[0] == "delete":
+            _, msg = st.session_state.pop("manage_feedback")
+            st.success(msg)
+
         delete_id = st.number_input("Row ID to delete", min_value=1, step=1, key="delete_id")
 
         delete_preview = df[df["row_id"] == int(delete_id)]
@@ -220,7 +232,7 @@ with st.container(border=True):
         sure = st.checkbox("Yes, delete it for good")
         if st.button("Delete row", disabled=not sure):
             if delete_record(conn, int(delete_id)):
-                st.session_state["manage_feedback"] = f"Deleted row {int(delete_id)}."
+                st.session_state["manage_feedback"] = ("delete", f"Deleted row {int(delete_id)}.")
                 st.rerun()
             else:
                 st.error("No row has that ID.")
