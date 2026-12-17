@@ -151,19 +151,17 @@ with st.container(border=True):
     )
 
     with add_tab:
-        if st.session_state.get("manage_feedback", (None,))[0] == "add":
-            _, msg = st.session_state.pop("manage_feedback")
-            st.success(msg)
+            with st.form("add_form"):
+                values = {}
+                left_col, right_col = st.columns(2)
 
-        with st.form("add_form"):
-            values = {}
-            left_col, right_col = st.columns(2)
+                for index, column in enumerate(columns):
+                    target_col = left_col if index % 2 == 0 else right_col
+                    values[column] = render_field_input(target_col, column, is_number[column], "add")
 
-            for index, column in enumerate(columns):
-                target_col = left_col if index % 2 == 0 else right_col
-                values[column] = render_field_input(target_col, column, is_number[column], "add")
+                submitted_add = st.form_submit_button("Add row")
 
-            if st.form_submit_button("Add row"):
+            if submitted_add:
                 errors = []
                 for col, val in values.items():
                     ok, err_msg = validate_field(col, val)
@@ -180,9 +178,8 @@ with st.container(border=True):
                 else:
                     values["id"] = new_id
                     add_record(conn, values)
-                    st.session_state["manage_feedback"] = ("add", f"Added earthquake record '{new_id}'.")
-                    st.rerun()
-
+                    st.toast(f"Added '{new_id}'!", icon=":material/check_circle:")
+                    st.success(f"Added earthquake record '{new_id}'.")
     with edit_tab:
         if st.session_state.get("manage_feedback", (None,))[0] == "edit":
             _, msg = st.session_state.pop("manage_feedback")
